@@ -6,7 +6,7 @@ A full-stack food delivery simulator. A single order moves through four live das
 - the **courier** picks it up and delivers it
 - the **operator** watches the whole city on a live map, and can pause restaurants and issue refunds
 
-**Live demo: [midnight-munchies-7t3k.onrender.com](https://midnight-munchies-7t3k.onrender.com)**. Click any demo account to sign in. It runs on a free server that sleeps when idle, so the first visit can take about a minute.
+**Live demo: [midnight-munchies-7t3k.onrender.com](https://midnight-munchies-7t3k.onrender.com)**. Click any demo account to sign in. 
 
 **Stack:** React 19, Vite, Java 21, Spring Boot, PostgreSQL (optional), Flyway, Docker
 
@@ -43,8 +43,4 @@ docker compose up --build
 
 ## Deployment
 
-The live demo runs on [Render](https://render.com)'s free plan. The root `Dockerfile` builds the API and the website into one service, `render.yaml` configures it, and each push to `main` redeploys it automatically.
-
----
-
-Originally a SOEN 343 team project by Andrew Phillips, Anish Mehra, Jeffrey Gueyie, Kevin Saliba and Noe Menacho Tardieu.
+The live demo runs on [Render](https://render.com). The root `Dockerfile` builds the API and the website into one service, `render.yaml` configures it, and each push to `main` redeploys it automatically.
