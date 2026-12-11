@@ -1,0 +1,15 @@
+.operator-dashboard { margin-bottom: 64px; }
+.operator-dashboard .section-heading .muted { max-width: 60ch; margin-top: 6px; }
+.operator-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; }
+.operator-stats div { display: flex; flex-direction: column-reverse; padding: 20px 24px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.operator-stats dt { font-size: 14px; }
+.operator-stats dd { margin: 0; color: var(--text-h); font-family: var(--heading); font-size: 40px; font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.operator-table-wrap { overflow-x: auto; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.operator-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.operator-table th, .operator-table td { padding: 12px 20px; text-align: left; white-space: nowrap; }
+.operator-table th { font-size: 13px; font-weight: 500; }
+.operator-table td { border-top: 1px solid var(--border); color: var(--text-h); }
+.operator-table td:last-child { text-align: right; }
+.operator-dashboard h3 { margin: 32px 0 12px; }
+.operator-empty { padding: 20px 24px; border-radius: var(--radius); background: var(--surface); font-size: 15px; }
+.operator-queue { display: grid; gap: 8px; margin: 0; padding: 20px 24px 20px 44px; border-radius: var(--radius); background: var(--surface); color: var(--text-h); font-size: 15px; }

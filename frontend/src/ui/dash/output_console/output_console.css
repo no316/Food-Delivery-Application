@@ -1,0 +1,13 @@
+.output-console { margin-top: 48px; padding: 0 24px; border-radius: var(--radius); background: var(--surface); }
+.output-console > summary { padding: 16px 0; color: var(--text); font-size: 14px; font-weight: 500; }
+.output-console > div { padding: 12px 0 24px; font-size: 14px; }
+.console-entries { max-height: 340px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.console-entry { margin-top: 8px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--surface-2); overflow-wrap: anywhere; }
+.console-entry strong { color: var(--text-h); font-weight: 600; }
+.console-entry--error, .console-entry--error strong, .console-entry--error .muted { color: var(--danger-text); }
+.console-entry--error { background: var(--danger-bg); }
+.console-entry-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.order-event-history { font-size: 14px; }
+.order-event-history h5 { margin: 12px 0; overflow-wrap: anywhere; }
+.order-event-history ol { display: grid; gap: 12px; padding-left: 20px; }
+.order-event-history li { overflow-wrap: anywhere; }

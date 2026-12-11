@@ -1,0 +1,8 @@
+.progress-steps { display: flex; margin: 24px 0; padding: 0; list-style: none; }
+.progress-steps li { position: relative; flex: 1; display: grid; justify-items: center; gap: 8px; color: var(--text); font-size: 12px; text-align: center; }
+.progress-steps li:not(:first-child)::before { content: ''; position: absolute; top: 10px; right: calc(50% + 14px); left: calc(-50% + 14px); height: 2px; border-radius: 2px; background: var(--border); }
+.progress-steps li.is-done::before, .progress-steps li.is-current::before { background: var(--accent); }
+.progress-dot { box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--on-accent); }
+.progress-steps .is-done .progress-dot { border-color: var(--accent); background: var(--accent); }
+.progress-steps .is-current .progress-dot { border: 6px solid var(--accent); }
+.progress-steps .is-current { color: var(--text-h); font-weight: 600; }

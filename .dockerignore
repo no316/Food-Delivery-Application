@@ -1,0 +1,14 @@
+**/node_modules/
+**/dist/
+**/target/
+backend/data/
+.git/
+.github/
+.claude/
+.vscode/
+.idea/
+docs/
+**/*.log
+.env
+.env.*
+!.env.example

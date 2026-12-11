@@ -1,0 +1,20 @@
+.restaurant-dashboard h2 { font-size: clamp(30px, 4.500vw, 40px); letter-spacing: -0.026em; }
+.order-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 16px; margin-bottom: 32px; }
+.dashboard-order-group > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 4px 14px; font-size: 16px; }
+.order-board .dashboard-order-group { min-width: 0; min-height: 180px; padding: 16px 12px; border-radius: var(--radius); background: var(--surface-2); }
+.dashboard-order-group > .muted { padding: 12px 4px; }
+.dashboard-order-group > .primary-button { width: 100%; margin-bottom: 12px; padding-inline: 12px; }
+.count-badge { min-width: 24px; padding: 2px 8px; box-sizing: border-box; border-radius: 980px; background: var(--surface); color: var(--text-h); font-family: var(--sans); font-size: 13px; letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.dashboard-orders, .dashboard-queue { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.restaurant-dashboard .order-card { display: grid; gap: 12px; margin: 0; padding: 16px; border-radius: 16px; }
+.restaurant-dashboard .order-card > ul { margin: 0; }
+.restaurant-dashboard .order-card p { overflow-wrap: anywhere; }
+.restaurant-dashboard .order-card .primary-button { width: 100%; }
+.dashboard-order-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.dashboard-order-heading h4 { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-order-actions { display: grid; gap: 4px; }
+.reject-order summary { padding: 12px 0; color: var(--danger-text); font-size: 14px; font-weight: 500; }
+.reject-order form { gap: 12px; }
+.reject-order label { overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .order-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .order-board { grid-template-columns: 1fr; } .order-board .dashboard-order-group { min-height: 0; } }

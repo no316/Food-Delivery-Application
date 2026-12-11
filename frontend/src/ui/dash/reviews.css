@@ -1,0 +1,17 @@
+.review-summary, .order-review-panel, .review-editor { display: grid; gap: 12px; }
+.order-review-panel { margin-top: 12px; padding: 18px 20px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.review-summary .link-button { justify-self: start; }
+.review-average { color: var(--text-h); font-size: 15px; font-weight: 500; }
+.restaurant-dashboard .review-summary, .courier-dashboard > .review-summary, .restaurant-order-reviews .review-summary { margin-top: 24px; padding: 24px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.restaurant-menu > .review-summary > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.review-list { display: grid; gap: 12px; margin: 0; padding: 0; font-size: 15px; list-style: none; }
+.review-list li { padding-top: 12px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.review-list p { margin-bottom: 4px; }
+.review-list time { font-size: 13px; }
+.review-editor { padding-top: 16px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.review-editor fieldset { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.review-editor legend { margin-bottom: 4px; font-size: 14px; }
+.review-editor .primary-button { justify-self: start; }
+.review-stars { display: flex; gap: 2px; margin-left: -8px; }
+.review-stars button { width: 44px; padding: 0; background: transparent; color: var(--star); font-size: 28px; line-height: 1; }
+.review-error { color: var(--danger-text); }

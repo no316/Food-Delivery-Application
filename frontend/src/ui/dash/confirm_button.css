@@ -1,0 +1,4 @@
+.confirm-action { display: grid; gap: 14px; margin-top: 16px; padding: 18px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.confirm-action p { color: var(--text-h); font-size: 15px; }
+.confirm-action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.menu-actions .confirm-action { margin-top: 0; }

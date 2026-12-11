@@ -1,0 +1,316 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../../api';
+import { formatPrice } from './menu_page/menu_format';
+import ConfirmButton from './confirm_button';
+import OrderEventHistory from './order_event_history';
+import OrderSummaryPage from './order_summary_page';
+import { useCommandLog } from './output_console/command_log';
+import { OrderReviewPanel, ReviewSummary } from './reviews';
+import { OrderProgress } from './progress_steps';
+import StatusPill from './status_pill';
+import { displayId, isActiveOrder, statusLabel } from './status_text';
+
+import './order_history.css';
+
+const titles = {
+  CUSTOMER: 'Your orders',
+  RESTAURANT_STAFF: 'Restaurant order history',
+  COURIER: 'Your delivery history',
+  PLATFORM_OPERATOR: 'All orders and billing'
+};
+
+const POLL_MS = 5000;
+
+const newestFirst = (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+
+function History({ refreshVersion, user, onSessionExpired, restaurants, recentOnly = false, onSeeAll }) {
+  const { record } = useCommandLog();
+  const [orders, setOrders] = useState([]);
+  const [loadedRestaurants, setLoadedRestaurants] = useState([]);
+  const [restaurantLookupError, setRestaurantLookupError] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
+  const [busyOrder, setBusyOrder] = useState(null);
+  const mounted = useRef(false);
+  const requestVersion = useRef(0);
+  const refundBusy = useRef(false);
+  const cancelBusy = useRef(false);
+  const loadingRef = useRef(false);
+  const loadFailed = useRef(false);
+  const pollFailed = useRef(false);
+  const canViewSummary = ['CUSTOMER', 'PLATFORM_OPERATOR'].includes(user.role);
+  const operator = user.role === 'PLATFORM_OPERATOR';
+  const restaurantCatalog = restaurants ?? loadedRestaurants;
+  const sortedOrders = [...orders].sort(newestFirst);
+  const activeOrders = sortedOrders.filter(isActiveOrder);
+  // The home page shows what is happening now; the Orders page shows everything.
+  const visibleOrders = !recentOnly ? sortedOrders : activeOrders.length > 0 ? activeOrders : sortedOrders.slice(0, 1);
+  const reviewedRestaurantIds = user.role === 'RESTAURANT_STAFF' && !recentOnly
+    ? [...new Set(orders.filter((order) => ['DELIVERED', 'REFUNDED'].includes(order.status))
+      .map((order) => order.restaurantId))]
+    : [];
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; requestVersion.current += 1; };
+  }, []);
+
+  useEffect(() => {
+    if (restaurants !== undefined) return undefined;
+    let active = true;
+    api.restaurants()
+      .then((items) => {
+        if (!active) return;
+        setLoadedRestaurants(items);
+        setRestaurantLookupError('');
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        setRestaurantLookupError(loadError.message);
+        record({ action: 'Load restaurant names', outcome: 'error',
+          message: loadError.message, httpStatus: loadError.status });
+        if (loadError.status === 401) onSessionExpired?.('Your session expired. Please log in again.');
+      });
+    return () => { active = false; };
+  }, [restaurants, record, onSessionExpired]);
+
+  const load = useCallback(async (logSuccess = true) => {
+    const version = ++requestVersion.current;
+    loadingRef.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const items = await api.orderHistory();
+      if (!mounted.current || version !== requestVersion.current) return false;
+      setOrders(items);
+      loadFailed.current = false;
+      setRevision((value) => value + 1);
+      if (logSuccess) record({ action: 'Refresh orders', outcome: 'success', message: 'Order history refreshed.' });
+      return true;
+    } catch (loadError) {
+      if (!mounted.current || version !== requestVersion.current) return false;
+      setOrders([]);
+      loadFailed.current = true;
+      setError(loadError.message);
+      record({ action: 'Refresh orders', outcome: 'error', message: loadError.message, httpStatus: loadError.status });
+      if (loadError.status === 401) onSessionExpired?.('Your session expired. Please log in again.');
+      return false;
+    } finally {
+      if (version === requestVersion.current) {
+        loadingRef.current = false;
+        if (mounted.current) setLoading(false);
+      }
+    }
+  }, [record, onSessionExpired]);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => { if (active) load(false); });
+    return () => { active = false; };
+  }, [refreshVersion, load]);
+
+  // Keep statuses current without hiding the list, moving focus or disabling controls.
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    const poll = async () => {
+      const blocked = () => loadingRef.current || refundBusy.current || cancelBusy.current;
+      if (inFlight || blocked()) return;
+      inFlight = true;
+      const version = requestVersion.current;
+      // A load or command that started meanwhile has newer data than this read.
+      const superseded = () => !active || version !== requestVersion.current || blocked();
+      try {
+        const items = await api.orderHistory();
+        if (superseded()) return;
+        setOrders((current) => JSON.stringify(current) === JSON.stringify(items) ? current : items);
+        if (loadFailed.current) setError('');
+        loadFailed.current = false;
+        pollFailed.current = false;
+      } catch (pollError) {
+        if (superseded()) return;
+        if (!pollFailed.current && !loadFailed.current) {
+          record({ action: 'Update orders', outcome: 'error', message: pollError.message, httpStatus: pollError.status });
+        }
+        pollFailed.current = true;
+        if (pollError.status === 401) {
+          setOrders([]);
+          onSessionExpired?.('Your session expired. Please log in again.');
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+    const timer = window.setInterval(poll, POLL_MS);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [record, onSessionExpired]);
+
+  const runOrderCommand = async ({ order, action, busyRef, call, isExpected, mismatchMessage, successMessage }) => {
+    busyRef.current = true;
+    setBusyOrder(order.orderId);
+    setError('');
+    setNotice('');
+    try {
+      const result = await call(order.orderId);
+      if (!mounted.current) return;
+      if (!isExpected(result)) throw new Error(mismatchMessage);
+      const message = successMessage(result);
+      setNotice(message);
+      record({ action, outcome: 'success', orderId: order.orderId,
+        restaurantId: order.restaurantId, status: result.status, message });
+      await load();
+    } catch (commandError) {
+      if (!mounted.current) return;
+      record({ action, outcome: 'error', orderId: order.orderId,
+        restaurantId: order.restaurantId, message: commandError.message, httpStatus: commandError.status });
+      if (commandError.status === 401) {
+        setOrders([]);
+        onSessionExpired?.('Your session expired. Please log in again.');
+      } else if ([404, 409].includes(commandError.status) || commandError.status == null) {
+        // Reconcile stale state or an uncertain network outcome before another command.
+        await load();
+      }
+      if (mounted.current) setError(commandError.message);
+    } finally {
+      busyRef.current = false;
+      if (mounted.current) setBusyOrder(null);
+    }
+  };
+
+  const cancel = async (order) => {
+    if (user.role !== 'CUSTOMER' || order.customerId !== user.id || order.status !== 'PLACED'
+        || loading || cancelBusy.current) return;
+    await runOrderCommand({
+      order,
+      action: 'Cancel order',
+      busyRef: cancelBusy,
+      call: (orderId) => api.cancelOrder(orderId),
+      isExpected: (result) => result?.id === order.orderId && result.status === 'CANCELLED',
+      mismatchMessage: 'The cancellation response does not match this order.',
+      successMessage: () => `Order #${order.orderId.slice(0, 8)} cancelled.`
+    });
+  };
+
+  const refund = async (order) => {
+    if (!operator || loading || refundBusy.current) return;
+    await runOrderCommand({
+      order,
+      action: 'Refund order',
+      busyRef: refundBusy,
+      call: (orderId) => api.refundOrder(orderId),
+      isExpected: (result) => result?.orderId === order.orderId && result.status === 'REFUNDED'
+        && result.refund?.orderId === order.orderId,
+      mismatchMessage: 'The refund response does not match this order.',
+      successMessage: (result) => `Order #${order.orderId.slice(0, 8)} refunded ${formatPrice(result.refund.amount)}.`
+    });
+  };
+
+  return (
+    <section className="order-history" aria-label="Order history" aria-busy={loading}>
+      <div className="section-heading">
+        <h2>{titles[user.role]}</h2>
+        <div className="heading-actions">
+          {recentOnly && onSeeAll && orders.length > visibleOrders.length && (
+            <button className="link-button" type="button" onClick={onSeeAll}>See all orders ({orders.length})</button>
+          )}
+          <button className="link-button" type="button" disabled={loading || Boolean(busyOrder)}
+            onClick={() => { setNotice(''); load(); }}>Refresh orders</button>
+        </div>
+      </div>
+      {loading && <p className="muted" role="status">Loading order history...</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {!loading && !error && orders.length === 0 && <p className="empty-state">No orders yet.</p>}
+      {visibleOrders.map((order) => {
+        const restaurantName = restaurantCatalog.find((restaurant) => restaurant.id === order.restaurantId)?.name
+          ?? `Restaurant ${displayId(order.restaurantId)}`;
+        const billing = canViewSummary ? order.billing : null;
+        const refunds = billing?.refunds ?? [];
+        const canRefund = operator && order.status === 'DELIVERED'
+          && billing?.totalCharge != null && !billing.pricingPending && refunds.length === 0;
+        const canCancel = user.role === 'CUSTOMER' && order.customerId === user.id && order.status === 'PLACED';
+        return <article className="order-card" key={order.orderId}>
+          <div className="order-card-heading">
+            <div>
+              <h3>{restaurantName}</h3>
+              <p className="muted" title={order.orderId}>Order #{order.orderId.slice(0, 8)}
+                {order.createdAt && <> · <time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</time></>}
+                {billing?.totalCharge != null && <> · {formatPrice(billing.totalCharge)}</>}</p>
+            </div>
+            <StatusPill status={order.status} />
+          </div>
+          {isActiveOrder(order) && <OrderProgress status={order.status} />}
+          {order.status === 'REJECTED' && order.rejectionReason && <p>Rejection reason: {order.rejectionReason}</p>}
+          <ul>{order.orderLines.map((line, index) => (
+            <li key={`${line.menuItemId}-${index}`}>
+              {line.quantity} × {line.menuItemName || 'Menu item'}
+              {user.role !== 'COURIER' && line.unitPrice != null && <> · {formatPrice(line.unitPrice)} each</>}
+            </li>
+          ))}</ul>
+          <details className="order-more">
+          <summary>Timeline</summary>
+          <dl className="history-timestamps" aria-label="Order timestamps">
+            {Object.entries(order.timestamps ?? {}).sort(([, a], [, b]) => Date.parse(a) - Date.parse(b))
+              .map(([state, time]) => <div key={state}>
+                <dt>{statusLabel(state)}</dt>
+                <dd><time dateTime={time}>{new Date(time).toLocaleString()}</time></dd>
+              </div>)}
+          </dl>
+          {user.role !== 'COURIER' && <OrderEventHistory orderId={order.orderId}
+            restaurantId={order.restaurantId} disabled={loading || Boolean(busyOrder)} />}
+          </details>
+          {canViewSummary && ['DELIVERED', 'REFUNDED'].includes(order.status) && (
+            <details className="order-more">
+              <summary>{user.role === 'CUSTOMER' ? 'Receipt and reviews' : 'Receipt'}</summary>
+              <OrderSummaryPage orderId={order.orderId} 
+                refreshVersion={`${revision}:${order.status}:${billing?.totalCharge ?? ''}`} />
+              {user.role === 'CUSTOMER' && order.customerId === user.id && (
+                <OrderReviewPanel orderId={order.orderId} onSessionExpired={onSessionExpired} />
+              )}
+            </details>
+          )}
+          {refunds.length > 0 && <section className="history-refunds" aria-label={`Refund ledger for order ${order.orderId}`}>
+            <h5>Refund ledger</h5>
+            {refunds.map((entry) => <div key={entry.refundId}>
+              <p><strong>Refund amount: {formatPrice(entry.amount)}</strong></p>
+              <p>Refund ID: {entry.refundId}</p>
+              <p>Refunded: <time dateTime={entry.refundedAt}>{new Date(entry.refundedAt).toLocaleString()}</time></p>
+              {operator && <p>Operator: {entry.operatorId}</p>}
+            </div>)}
+          </section>}
+          {canRefund && <ConfirmButton className="secondary-button history-refund-button"
+            question={`Refund ${formatPrice(billing.totalCharge)} for order #${order.orderId.slice(0, 8)}? This cannot be undone.`}
+            confirmLabel="Yes, refund order" cancelLabel="Don't refund"
+            disabled={loading || Boolean(busyOrder)} onConfirm={() => refund(order)}>
+            {busyOrder === order.orderId ? 'Refunding...' : 'Refund order'}
+          </ConfirmButton>}
+          {canCancel && <ConfirmButton className="secondary-button history-cancel-button"
+            question={`Cancel order #${order.orderId.slice(0, 8)}? This cannot be undone.`}
+            confirmLabel="Yes, cancel order" cancelLabel="Keep order"
+            disabled={loading || Boolean(busyOrder)} onConfirm={() => cancel(order)}>
+            {busyOrder === order.orderId ? 'Cancelling...' : 'Cancel order'}
+          </ConfirmButton>}
+        </article>;
+      })}
+      {reviewedRestaurantIds.length > 0 && (
+        <section className="restaurant-order-reviews" aria-label="Reviews for your restaurants">
+          <h3>Restaurant reviews</h3>
+          {restaurantLookupError && <p role="alert">Unable to load restaurant names: {restaurantLookupError}</p>}
+          {reviewedRestaurantIds.map((restaurantId) => {
+            const name = restaurantCatalog.find((restaurant) => restaurant.id === restaurantId)?.name;
+            return <ReviewSummary key={restaurantId} target="RESTAURANT" targetId={restaurantId}
+              heading={name ? `${name} reviews` : `Restaurant ${restaurantId.slice(0, 8)} reviews`}
+              onSessionExpired={onSessionExpired} />;
+          })}
+        </section>
+      )}
+    </section>
+  );
+}
+
+export default function OrderHistory({ user, ...props }) {
+  return user?.id && titles[user.role]
+    ? <History key={`${user.id}:${user.role}`} user={user} {...props} />
+    : <p>Log in to view order history.</p>;
+}
